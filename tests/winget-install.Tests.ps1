@@ -714,3 +714,13 @@ Describe 'Small helpers' {
         Test-AdminPrivileges | Should -BeOfType [bool]
     }
 }
+
+Describe 'Write-StorePowerShellWarning' {
+    It 'writes <Count> warnings for <Path>' -ForEach @(
+        @{ Path = 'C:\Program Files\WindowsApps\Microsoft.PowerShell_7.6.0.0_x64__8wekyb3d8bbwe'; Count = 2 }
+        @{ Path = 'C:\Program Files\PowerShell\7'; Count = 0 }
+        @{ Path = 'C:\Windows\System32\WindowsPowerShell\v1.0'; Count = 0 }
+    ) {
+        @(Write-StorePowerShellWarning -PowerShellPath $Path 3>&1) | Should -HaveCount $Count
+    }
+}

@@ -1,6 +1,6 @@
 <#PSScriptInfo
 
-.VERSION 5.4.1
+.VERSION 5.4.2
 
 .GUID 3b581edb-5d90-4fa1-ba15-4f2377275463
 
@@ -75,6 +75,7 @@
 [Version 5.3.8] - Fixed regression from 5.3.7 where the process exit code was not returned to non-interactive hosts (Intune, RMM, CI) when running the script with irm | iex.
 [Version 5.4.0] -Fixed UpdateSelf and dependency version comparisons that compared versions as strings. Fixed a dependency that was not installed being reported as installed and skipped. Fixed -PortableInstallMethod also running the standard install and registration on Windows 10/11. Fixed PATH handling so %VAR% entries are written as REG_EXPAND_SZ and existing entries are no longer flattened. Fixed duplicate user PATH entries on repeated runs. Removed GitHub token from debug and verbose output. Added help for AlternateInstallMethod, PortableInstallMethod, and WingetVersion. Hardened portable zip extraction against path traversal and disabled DTD processing when reading package manifests. Added Pester test suite. Minor cleanup.
 [Version 5.4.1] - Fixed the script hanging on a "DLL was not found" dialog when running as SYSTEM on a machine where winget is present but its dependencies are missing. The -Force parameter now skips the check for an existing winget installation. Fixed dependencies failing to install with "Unspecified error" when running as SYSTEM on Server 2019. When running as SYSTEM, the script now exits with code 1 if winget does not run after installation. Fixes #81. Thanks to @felix-ng-lacity for the report.
+[Version 5.4.2] - Added a warning when running in the Microsoft Store version of PowerShell, which can fail to install winget with a "Class not registered" error.
 
 #>
 
@@ -114,7 +115,7 @@
 .PARAMETER Help
     Displays the full help information for the script.
 .NOTES
-    Version      : 5.4.1
+    Version      : 5.4.2
     Created by   : asheroto
 .LINK
     Project Site: https://github.com/asheroto/winget-install
@@ -136,7 +137,7 @@ param (
 )
 
 # Script information
-$CurrentVersion = '5.4.1'
+$CurrentVersion = '5.4.2'
 $RepoOwner = 'asheroto'
 $RepoName = 'winget-install'
 $PowerShellGalleryName = 'winget-install'
@@ -1284,6 +1285,28 @@ function Install-LibIfRequired {
     }
 }
 
+function Write-StorePowerShellWarning {
+    <#
+        .SYNOPSIS
+        Warns when running in the Microsoft Store (MSIX) version of PowerShell.
+
+        .DESCRIPTION
+        DISM cmdlets such as Add-AppxProvisionedPackage can fail there with "Class not registered".
+        See https://github.com/microsoft/winget-cli/issues/6758
+
+        .PARAMETER PowerShellPath
+        The PowerShell installation folder. Defaults to $PSHOME.
+    #>
+    param(
+        [string]$PowerShellPath = $PSHOME
+    )
+
+    if ($PowerShellPath -like '*\WindowsApps\*') {
+        Write-Warning "You are using the Microsoft Store version of PowerShell, which can fail to install winget with a 'Class not registered' error."
+        Write-Warning "If the installation fails, run this script again from Windows PowerShell as Administrator."
+    }
+}
+
 function Apply-PathPermissionsFixAndAddPath {
     param(
         [Parameter(Mandatory)]
@@ -1602,6 +1625,9 @@ try {
         # Apply path permissions and add path
         # ============================================================================ #
         Apply-PathPermissionsFixAndAddPath -OSVersion $osVersion
+    } else {
+        # Every other method provisions winget through DISM
+        Write-StorePowerShellWarning
     }
 
     # ============================================================================ #
